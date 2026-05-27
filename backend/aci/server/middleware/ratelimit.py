@@ -58,8 +58,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.client and request.client.host:
             return f"ip:{request.client.host}"
         else:
-            logger.error("Failed to generate rate limit key, request.client.host not set")
-            return "ip:127.0.0.1"
+            # Use a unique key per request to avoid sharing a rate limit bucket
+            # when client IP cannot be determined. This prevents all such requests
+            # from being grouped into a single bucket that can be exhausted.
+            request_id = request.headers.get("X-Request-ID", str(id(request)))
+            logger.warning(
+                f"Client IP not available, using request-specific rate limit key, "
+                f"request_id={request_id}"
+            )
+            return f"unknown:{request_id}"
 
     async def _get_rate_limit_headers(self, key: str) -> dict:
         headers = {}
