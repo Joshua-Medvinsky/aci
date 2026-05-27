@@ -63,6 +63,12 @@ class InterceptorMiddleware(BaseHTTPMiddleware):
                 logger.exception(
                     f"Can't access database to query request context for API key, error={e}"
                 )
+                # Fail closed: if we cannot verify the API key, reject the request
+                # rather than proceeding with no auth context (fail-open vulnerability)
+                return JSONResponse(
+                    status_code=503,
+                    content={"error": "Service temporarily unavailable: unable to verify credentials"},
+                )
 
         # Skip logging for health check endpoints
         is_health_check = request.url.path == config.ROUTER_PREFIX_HEALTH
